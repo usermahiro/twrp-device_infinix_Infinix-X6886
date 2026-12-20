@@ -111,6 +111,19 @@ jobs:
           ssh-private-key: |
             ${{ secrets.SSH_PRIVATE_KEY }}
 
+    - name: Prepare repo workspace
+      run: mkdir -p "${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}"
+      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+
+    - name: Restore repo sync cache
+      id: repo-cache-restore
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}/.repo
+        key: repo-sync-${{ github.event.inputs.MANIFEST_BRANCH }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          repo-sync-${{ github.event.inputs.MANIFEST_BRANCH }}-
+
     - name: Sync OrangeFox sources and minimal manifest
       run: |
         cd ${{ steps.pwd.outputs.workspace-folder }}
@@ -118,6 +131,36 @@ jobs:
         cd sync
         ./orangefox_sync.sh --branch ${{ github.event.inputs.MANIFEST_BRANCH }} --path ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+
+    - name: Check repo cache size
+      id: repo-cache-size
+      run: |
+        REPO_DIR="${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}/.repo"
+        SIZE=$(du -sb "$REPO_DIR" | awk '{print $1}')
+        echo "repo metadata size: $SIZE bytes"
+        if [ "$SIZE" -le 4294967296 ]; then
+          echo "save=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "save=false" >> "$GITHUB_OUTPUT"
+          echo "::warning::repo metadata exceeds the 4 GiB cache budget; skipping GitHub cache save."
+        fi
+
+    - name: Save repo sync cache
+      if: steps.repo-cache-size.outputs.save == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}/.repo
+        key: repo-sync-${{ github.event.inputs.MANIFEST_BRANCH }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+    - name: Prune old repo sync caches
+      if: steps.repo-cache-size.outputs.save == 'true'
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        PREFIX="repo-sync-${{ github.event.inputs.MANIFEST_BRANCH }}-"
+        gh cache list --repo "$GITHUB_REPOSITORY" --key "$PREFIX" --sort created_at --order desc --limit 100 --json id --jq '.[1:][].id' \
+          | while read -r id; do gh cache delete "$id" --repo "$GITHUB_REPOSITORY" || true; done
 
     - name: Install device tree from this repository
       run: |
@@ -181,7 +224,7 @@ jobs:
       id: build
       run: |
         cd ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
-        set -euo pipefail
+        set -eo pipefail
         source build/envsetup.sh
         source ${{ github.event.inputs.DEVICE_PATH }}/vendorsetup.sh
         export ALLOW_MISSING_DEPENDENCIES=true
