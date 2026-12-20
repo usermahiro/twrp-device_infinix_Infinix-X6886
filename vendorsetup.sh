@@ -58,25 +58,16 @@ setup_X6886() {
 	local root
 	root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd) || return 1
 
-	# Clone to fix build on minimal manifest
-	if [ ! -d "$root/external/gflags" ]; then
-		git clone https://android.googlesource.com/platform/external/gflags/ -b android-12.1.0_r4 "$root/external/gflags" || return 1
-	else
-		echo "Dependency: \"external/gflags\" found ..."
-	fi
+	# The OrangeFox manifest supplies the Android 14 build dependencies.
 
 	# mt6789-common
 	fetch_mt6789_common_repo "$root" || return 1
 
-	# Patches
+	# OrangeFox 14.1 uses minuitwrp/events.cpp. The current FW165
+	# hardware/common tree stays unchanged; only the vibrator path needs
+	# this branch-specific recovery patch.
 	apply_X6886_patch "$root/bootable/recovery" \
-		"$root/device/infinix/Infinix-X6886/patches/0001-Change-haptics-activation-file-path.patch" || return 1
-	apply_X6886_patch "$root/bootable/recovery" \
-		"$root/device/transsion/mt6789-common/patches/0003-Fallback-to-unfiltered-DRM-plane-selection.patch" || return 1
-	apply_X6886_patch "$root/bootable/recovery" \
-		"$root/device/transsion/mt6789-common/patches/0002-Respect-disabled-repacking.patch" || return 1
-	apply_X6886_patch "$root/build/make" \
-		"$root/device/transsion/mt6789-common/patches/0001-Add-zstd-ramdisk-compression.patch" || return 1
+		"$root/device/infinix/Infinix-X6886/patches/0001-OrangeFox14-vibration.patch" || return 1
 	echo "OK: All patched"
 }
 
