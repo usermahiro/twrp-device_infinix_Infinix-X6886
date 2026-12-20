@@ -180,8 +180,6 @@ transsion_tranlog.ko
 tkv.ko
 tkv_recovery.ko
 sd_tray.ko
-mtk-kpd.ko
-tran_key_bigdata.ko
 tms_device_modules.ko
 tc_common_class.ko
 tc_adapter_class.ko
@@ -229,6 +227,13 @@ tc_trancare.ko
 tran_fp.ko
 mtk-pwm.ko
 mtk_irtx_pwm.ko
+opsMediator.ko
+nt37703a_fhdp_dsi_vdo_tm_tm_120hz_x6860.ko
+tran_fp_v2.ko
+mtk-dvfsrc-devfreq.ko
+mtk_slbc.ko
+mediatek-cpufreq-hw.ko
+trancam_driver_elapsedtime.ko
 adaptive-ts.ko
 focaltech_ft3683g.ko
 chipsemi_chsc5xxx_old.ko
