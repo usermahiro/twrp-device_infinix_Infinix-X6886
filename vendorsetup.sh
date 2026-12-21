@@ -73,6 +73,16 @@ setup_X6886() {
 	# support, while OrangeFox's external/zstd already builds the host zstd binary.
 	apply_X6886_patch "$root/build/make" \
 		"$root/device/infinix/Infinix-X6886/patches/0002-OrangeFox14-zstd-ramdisk.patch" || return 1
+
+	# Signal mt6789-common's Trustonic/KeyMint startup after temporary /vendor
+	# mounts are released and before Decrypt_Data() waits on KeyMint.
+	apply_X6886_patch "$root/bootable/recovery" \
+		"$root/device/infinix/Infinix-X6886/patches/0003-OrangeFox14-storage-ready.patch" || return 1
+
+	# Preserve Trustonic AIDL Gatekeeper HardwareAuthToken fields directly in
+	# OrangeFox 14.1's system/vold instead of re-parsing via authToken2AidlVec.
+	apply_X6886_patch "$root/system/vold" \
+		"$root/device/infinix/Infinix-X6886/patches/0004-OrangeFox14-fbe-auth-token.patch" || return 1
 	echo "OK: All patched"
 }
 
