@@ -179,22 +179,6 @@ index 4939cdd..df2fede 100644
      <hal format="aidl">
          <name>android.hardware.security.sharedsecret</name>
          <fqname>ISharedSecret/default</fqname>
-diff --git a/recovery/root/vendor/etc/vintf/manifest/vendor.trustonic.tee-service.xml b/recovery/root/vendor/etc/vintf/manifest/vendor.trustonic.tee-service.xml
-new file mode 100644
-index 0000000..39d2a5e
---- /dev/null
-+++ b/recovery/root/vendor/etc/vintf/manifest/vendor.trustonic.tee-service.xml
-@@ -0,0 +1,10 @@
-+<manifest version="1.0" type="device">
-+    <hal format="aidl">
-+        <name>vendor.trustonic.tee</name>
-+        <fqname>ITee/default</fqname>
-+    </hal>
-+    <hal format="aidl">
-+        <name>vendor.trustonic.tui</name>
-+        <fqname>ITui/default</fqname>
-+    </hal>
-+</manifest>
 diff --git a/recovery/root/vendor/etc/vintf/manifest/vibrator-mtk-default.xml b/recovery/root/vendor/etc/vintf/manifest/vibrator-mtk-default.xml
 index 3106f0d..5c014a1 100644
 --- a/recovery/root/vendor/etc/vintf/manifest/vibrator-mtk-default.xml

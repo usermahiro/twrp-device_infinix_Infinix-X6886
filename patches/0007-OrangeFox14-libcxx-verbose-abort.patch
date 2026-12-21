@@ -1,0 +1,44 @@
+diff --git a/Android.bp b/Android.bp
+index d740cea..6f938ea 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -132,6 +132,7 @@ cc_library_static {
+         "src/valarray.cpp",
+         "src/variant.cpp",
+         "src/vector.cpp",
++        "src/verbose_abort.cpp",
+     ],
+     whole_static_libs: [
+         "libc++abi",
+diff --git a/src/verbose_abort.cpp b/src/verbose_abort.cpp
+new file mode 100644
+index 0000000..2f79df7
+--- /dev/null
++++ b/src/verbose_abort.cpp
+@@ -0,0 +1,26 @@
++//===----------------------------------------------------------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for details.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++
++#include "__config"
++#include <cstdarg>
++#include <cstdio>
++#include <cstdlib>
++
++_LIBCPP_BEGIN_NAMESPACE_STD
++
++_LIBCPP_WEAK _LIBCPP_FUNC_VIS _LIBCPP_NORETURN
++__attribute__((__format__(__printf__, 1, 2)))
++void __libcpp_verbose_abort(char const* format, ...) noexcept {
++  va_list list;
++  va_start(list, format);
++  std::vfprintf(stderr, format, list);
++  va_end(list);
++  std::abort();
++}
++
++_LIBCPP_END_NAMESPACE_STD

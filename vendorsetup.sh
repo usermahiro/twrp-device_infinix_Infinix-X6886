@@ -58,42 +58,37 @@ setup_X6886() {
 	local root
 	root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd) || return 1
 
-	# The OrangeFox manifest supplies the Android 14 build dependencies.
-
 	# mt6789-common
 	fetch_mt6789_common_repo "$root" || return 1
 
-	# OrangeFox 14.1 uses minuitwrp/events.cpp. The current FW165
-	# hardware/common tree stays unchanged; only the vibrator path needs
 	# this branch-specific recovery patch.
 	apply_X6886_patch "$root/bootable/recovery" \
 		"$root/device/infinix/Infinix-X6886/patches/0001-OrangeFox14-vibration.patch" || return 1
 
-	# OrangeFox 14.1's build/make (android-14.0.0_r67) lacks BOARD_RAMDISK_USE_ZSTD
-	# support, while OrangeFox's external/zstd already builds the host zstd binary.
+	# OrangeFox build use BOARD_RAMDISK_USE_ZSTD
 	apply_X6886_patch "$root/build/make" \
 		"$root/device/infinix/Infinix-X6886/patches/0002-OrangeFox14-zstd-ramdisk.patch" || return 1
 
-	# Signal mt6789-common's Trustonic/KeyMint startup after temporary /vendor
 	# mounts are released and before Decrypt_Data() waits on KeyMint.
 	apply_X6886_patch "$root/bootable/recovery" \
 		"$root/device/infinix/Infinix-X6886/patches/0003-OrangeFox14-storage-ready.patch" || return 1
 
 	# Preserve Trustonic AIDL Gatekeeper HardwareAuthToken fields directly in
-	# OrangeFox 14.1's system/vold instead of re-parsing via authToken2AidlVec.
 	apply_X6886_patch "$root/system/vold" \
 		"$root/device/infinix/Infinix-X6886/patches/0004-OrangeFox14-fbe-auth-token.patch" || return 1
 
-	# Stop Soong from installing health HAL's type="device" VINTF fragment into
-	# /system/etc/vintf/manifest/ (Android 14 libvintf@8.0 rejects it there).
+	# /system/etc/vintf/manifest/ libvintf@8.0 rejects it there.
 	apply_X6886_patch "$root/hardware/interfaces" \
 		"$root/device/infinix/Infinix-X6886/patches/0005-OrangeFox14-health-hal-vintf.patch" || return 1
 
 	# Adapt mt6789-common's Android 16 (libvintf@9.0) VINTF manifests for
-	# OrangeFox 14.1's libvintf@8.0: downgrade version 9.0 -> 8.0 and keep
-	# type="device" fragments exclusively under /vendor/etc/vintf/manifest/.
 	apply_X6886_patch "$root/device/transsion/mt6789-common" \
 		"$root/device/infinix/Infinix-X6886/patches/0006-OrangeFox14-common-vintf.patch" || return 1
+
+	# Export std::__1::__libcpp_verbose_abort from recovery libc++.so for
+	# stock Android 16 Trustonic/KeyMint/Boot HAL binaries.
+	apply_X6886_patch "$root/external/libcxx" \
+		"$root/device/infinix/Infinix-X6886/patches/0007-OrangeFox14-libcxx-verbose-abort.patch" || return 1
 	echo "OK: All patched"
 }
 

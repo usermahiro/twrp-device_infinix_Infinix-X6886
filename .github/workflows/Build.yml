@@ -386,7 +386,7 @@ jobs:
         PY
 
         python3 - "$OUT/recovery/root" <<'PY'
-        import glob, os, sys
+        import glob, os, sys, xml.etree.ElementTree as ET
 
         rec = sys.argv[1]
         sys_dir = os.path.join(rec, "system/etc/vintf")
@@ -399,19 +399,36 @@ jobs:
             if 'version="9.0"' in data:
                 raise SystemExit(f"::error::libvintf 9.0 manifest found under system: {path}")
 
-        for path in sorted(glob.glob(os.path.join(ven_dir, "**/*.xml"), recursive=True)):
+        ven_xmls = sorted(glob.glob(os.path.join(ven_dir, "**/*.xml"), recursive=True))
+        seen = {}
+        for path in ven_xmls:
             data = open(path, "r", encoding="utf-8").read()
             if 'type="framework"' in data:
                 raise SystemExit(f"::error::Framework VINTF fragment found under vendor: {path}")
             if 'version="9.0"' in data:
                 raise SystemExit(f"::error::libvintf 9.0 manifest found under vendor: {path}")
+            if os.path.dirname(path) in (ven_dir, os.path.join(ven_dir, "manifest")):
+                tree = ET.parse(path)
+                for hal in tree.getroot().findall("hal"):
+                    name_el = hal.find("name")
+                    if name_el is None or not name_el.text:
+                        continue
+                    hname = name_el.text.strip()
+                    for fq in hal.findall("fqname"):
+                        if fq.text:
+                            key = (hname, fq.text.strip())
+                            if key in seen:
+                                raise SystemExit(f"::error::Duplicate vendor VINTF HAL {key} in {seen[key]} and {path}")
+                            seen[key] = path
+
+        if ("vendor.trustonic.tee", "ITee/default") not in seen:
+            raise SystemExit("::error::Missing vendor.trustonic.tee ITee/default in vendor VINTF")
 
         req_vendor = [
             "android.hardware.boot-service.mtk.xml",
             "android.hardware.health-service.example.xml",
             "android.hardware.gatekeeper-service.trustonic.xml",
             "android.hardware.security.keymint-service.trustonic_rkpv1.xml",
-            "vendor.trustonic.tee-service.xml",
         ]
         for name in req_vendor:
             p = os.path.join(ven_dir, "manifest", name)
@@ -421,8 +438,15 @@ jobs:
         ks = os.path.join(sys_dir, "manifest", "android.system.keystore2-service.xml")
         if not os.path.isfile(ks):
             raise SystemExit(f"::error::Missing keystore2 framework VINTF fragment: {ks}")
-        print("VINTF layout check OK (libvintf 8.0 compatible, no mixed framework/device fragments)")
+        print(f"VINTF layout check OK (libvintf 8.0 compatible, {len(seen)} unique vendor HAL fqnames, 0 duplicates)")
         PY
+
+        LIBCXX="$OUT/recovery/root/system/lib64/libc++.so"
+        if ! readelf -Ws "$LIBCXX" | grep -q '_ZNSt3__122__libcpp_verbose_abortEPKcz'; then
+          echo "::error::$LIBCXX is missing _ZNSt3__122__libcpp_verbose_abortEPKcz"
+          exit 1
+        fi
+        echo "libc++.so symbol check OK (_ZNSt3__122__libcpp_verbose_abortEPKcz exported)"
 
         cp "$OUT/vendor_boot.img" "$WS/variant/vendor_boot.img"
 
@@ -498,8 +522,7 @@ jobs:
 
           Flash Step:
           ```
-          fastboot flash vendor_boot_a <image>
-          fastboot flash vendor_boot_b <image>
+          fastboot flash vendor_boot <image>
           ```
           Verify the download with `SHA256SUMS.txt`. Back up before flashing.
       env:
