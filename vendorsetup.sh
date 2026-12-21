@@ -68,6 +68,11 @@ setup_X6886() {
 	# this branch-specific recovery patch.
 	apply_X6886_patch "$root/bootable/recovery" \
 		"$root/device/infinix/Infinix-X6886/patches/0001-OrangeFox14-vibration.patch" || return 1
+
+	# OrangeFox 14.1's build/make (android-14.0.0_r67) lacks BOARD_RAMDISK_USE_ZSTD
+	# support, while OrangeFox's external/zstd already builds the host zstd binary.
+	apply_X6886_patch "$root/build/make" \
+		"$root/device/infinix/Infinix-X6886/patches/0002-OrangeFox14-zstd-ramdisk.patch" || return 1
 	echo "OK: All patched"
 }
 

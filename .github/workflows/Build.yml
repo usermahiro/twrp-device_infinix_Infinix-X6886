@@ -262,6 +262,7 @@ jobs:
         source ${{ github.event.inputs.DEVICE_PATH }}/vendorsetup.sh
         export ALLOW_MISSING_DEPENDENCIES=true
         export FOX_USE_ZSTD_BINARY=1
+        export FOX_DISABLE_UPDATEZIP=1
         lunch ${{ github.event.inputs.MAKEFILE_NAME }}-ap2a-eng
         make clean
         mka adbd ${{ github.event.inputs.BUILD_TARGET }}image -j$(nproc --all) 2>&1 | tee ${{ steps.pwd.outputs.workspace-folder }}/build.log
@@ -346,6 +347,43 @@ jobs:
           echo "::error::vendor_boot is larger than the 64 MiB partition."
           exit 1
         fi
+
+        python3 - "$OUT/vendor_boot.img" <<'PY'
+        import struct, sys
+
+        def align(val, page_size):
+            return ((val + page_size - 1) // page_size) * page_size
+
+        with open(sys.argv[1], "rb") as f:
+            hdr = f.read(4096)
+        magic = hdr[:8]
+        if magic != b"VNDRBOOT":
+            raise SystemExit(f"::error::Invalid vendor_boot magic: {magic!r}")
+        header_version, page_size, _, _, vendor_ramdisk_size = struct.unpack_from("<5I", hdr, 8)
+        header_size, dtb_size, _ = struct.unpack_from("<IIQ", hdr, 2096)
+        if header_version != 4:
+            raise SystemExit(f"::error::Expected vendor_boot header v4, got v{header_version}")
+        table_size, table_entry_num, table_entry_size, _ = struct.unpack_from("<4I", hdr, 2112)
+        ramdisk_offset = align(header_size, page_size)
+        dtb_offset = ramdisk_offset + align(vendor_ramdisk_size, page_size)
+        table_offset = dtb_offset + align(dtb_size, page_size)
+        print(f"vendor_boot v{header_version}: ramdisk={vendor_ramdisk_size} bytes, dtb={dtb_size} bytes, fragments={table_entry_num}")
+        if table_entry_num == 0:
+            raise SystemExit("::error::vendor_boot contains no ramdisk fragments")
+        type_names = {0: "NONE", 1: "PLATFORM", 2: "RECOVERY", 3: "DLKM"}
+        with open(sys.argv[1], "rb") as f:
+            f.seek(table_offset)
+            table = f.read(table_size)
+            for i in range(table_entry_num):
+                off = i * table_entry_size
+                r_size, r_off, r_type = struct.unpack_from("<3I", table, off)
+                r_name = table[off+12:off+44].split(b"\x00", 1)[0].decode("utf-8", "replace")
+                f.seek(ramdisk_offset + r_off)
+                f_magic = f.read(4)
+                print(f"  fragment #{i}: name={r_name!r} type={type_names.get(r_type, r_type)} size={r_size} magic={f_magic.hex()}")
+                if f_magic != b"\x28\xb5\x2f\xfd":
+                    raise SystemExit(f"::error::Fragment #{i} ({r_name!r}) is not ZSTD-compressed (magic={f_magic.hex()})")
+        PY
 
         cp "$OUT/vendor_boot.img" "$WS/variant/vendor_boot.img"
 
