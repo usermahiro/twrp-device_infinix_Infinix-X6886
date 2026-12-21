@@ -1,0 +1,25 @@
+--- a/strings.cpp
++++ b/strings.cpp
+@@ -88,6 +88,22 @@
+ template std::string Join(const std::vector<std::string>&, const std::string&);
+ template std::string Join(const std::vector<const char*>&, const std::string&);
+ 
++// Android 16's vendor boot HAL expects the forwarding-reference Join()
++// overload added in Android 16. Export that symbol for binary compatibility.
++std::string JoinVectorStringConstCharCompat(std::vector<std::string>& things, const char* separator)
++    __asm__("_ZN7android4base4JoinIRNSt3__16vectorINS2_12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEENS7_IS9_EEEEPKcEES9_OT_T0_");
++
++std::string JoinVectorStringConstCharCompat(std::vector<std::string>& things, const char* separator) {
++  std::string result;
++  if (things.empty()) return result;
++  result = things[0];
++  for (size_t i = 1; i < things.size(); ++i) {
++    result += separator;
++    result += things[i];
++  }
++  return result;
++}
++
+ bool StartsWith(std::string_view s, std::string_view prefix) {
+   return s.substr(0, prefix.size()) == prefix;
+ }

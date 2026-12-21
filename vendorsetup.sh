@@ -77,9 +77,9 @@ setup_X6886() {
 	apply_X6886_patch "$root/system/vold" \
 		"$root/device/infinix/Infinix-X6886/patches/0004-OrangeFox14-fbe-auth-token.patch" || return 1
 
-	# Do not let an unavailable keystore2 service hold recovery startup forever.
-	apply_X6886_patch "$root/system/vold" \
-		"$root/device/infinix/Infinix-X6886/patches/0010-OrangeFox14-keystore2-bounded-startup.patch" || return 1
+	# Export the Android 16 Join() overload required by the stock vendor boot HAL.
+	apply_X6886_patch "$root/system/libbase" \
+		"$root/device/infinix/Infinix-X6886/patches/0010-OrangeFox14-libbase-boot-hal-compat.patch" || return 1
 
 	# /system/etc/vintf/manifest/ libvintf@8.0 rejects it there.
 	apply_X6886_patch "$root/hardware/interfaces" \
