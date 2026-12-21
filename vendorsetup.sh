@@ -83,6 +83,17 @@ setup_X6886() {
 	# OrangeFox 14.1's system/vold instead of re-parsing via authToken2AidlVec.
 	apply_X6886_patch "$root/system/vold" \
 		"$root/device/infinix/Infinix-X6886/patches/0004-OrangeFox14-fbe-auth-token.patch" || return 1
+
+	# Stop Soong from installing health HAL's type="device" VINTF fragment into
+	# /system/etc/vintf/manifest/ (Android 14 libvintf@8.0 rejects it there).
+	apply_X6886_patch "$root/hardware/interfaces" \
+		"$root/device/infinix/Infinix-X6886/patches/0005-OrangeFox14-health-hal-vintf.patch" || return 1
+
+	# Adapt mt6789-common's Android 16 (libvintf@9.0) VINTF manifests for
+	# OrangeFox 14.1's libvintf@8.0: downgrade version 9.0 -> 8.0 and keep
+	# type="device" fragments exclusively under /vendor/etc/vintf/manifest/.
+	apply_X6886_patch "$root/device/transsion/mt6789-common" \
+		"$root/device/infinix/Infinix-X6886/patches/0006-OrangeFox14-common-vintf.patch" || return 1
 	echo "OK: All patched"
 }
 

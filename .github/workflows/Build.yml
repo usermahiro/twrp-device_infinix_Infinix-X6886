@@ -385,6 +385,45 @@ jobs:
                     raise SystemExit(f"::error::Fragment #{i} ({r_name!r}) is not ZSTD-compressed (magic={f_magic.hex()})")
         PY
 
+        python3 - "$OUT/recovery/root" <<'PY'
+        import glob, os, sys
+
+        rec = sys.argv[1]
+        sys_dir = os.path.join(rec, "system/etc/vintf")
+        ven_dir = os.path.join(rec, "vendor/etc/vintf")
+
+        for path in sorted(glob.glob(os.path.join(sys_dir, "**/*.xml"), recursive=True)):
+            data = open(path, "r", encoding="utf-8").read()
+            if 'type="device"' in data:
+                raise SystemExit(f"::error::Device VINTF fragment found under system: {path}")
+            if 'version="9.0"' in data:
+                raise SystemExit(f"::error::libvintf 9.0 manifest found under system: {path}")
+
+        for path in sorted(glob.glob(os.path.join(ven_dir, "**/*.xml"), recursive=True)):
+            data = open(path, "r", encoding="utf-8").read()
+            if 'type="framework"' in data:
+                raise SystemExit(f"::error::Framework VINTF fragment found under vendor: {path}")
+            if 'version="9.0"' in data:
+                raise SystemExit(f"::error::libvintf 9.0 manifest found under vendor: {path}")
+
+        req_vendor = [
+            "android.hardware.boot-service.mtk.xml",
+            "android.hardware.health-service.example.xml",
+            "android.hardware.gatekeeper-service.trustonic.xml",
+            "android.hardware.security.keymint-service.trustonic_rkpv1.xml",
+            "vendor.trustonic.tee-service.xml",
+        ]
+        for name in req_vendor:
+            p = os.path.join(ven_dir, "manifest", name)
+            if not os.path.isfile(p):
+                raise SystemExit(f"::error::Missing required vendor VINTF fragment: {p}")
+
+        ks = os.path.join(sys_dir, "manifest", "android.system.keystore2-service.xml")
+        if not os.path.isfile(ks):
+            raise SystemExit(f"::error::Missing keystore2 framework VINTF fragment: {ks}")
+        print("VINTF layout check OK (libvintf 8.0 compatible, no mixed framework/device fragments)")
+        PY
+
         cp "$OUT/vendor_boot.img" "$WS/variant/vendor_boot.img"
 
     - name: Upload image
