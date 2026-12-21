@@ -1,0 +1,32 @@
+diff --git a/gui/action.cpp b/gui/action.cpp
+index 293dd16..a8d125a 100755
+--- a/gui/action.cpp
++++ b/gui/action.cpp
+@@ -2579,6 +2579,7 @@ int GUIAction::flashlightImpl(std::string arg __unused)
+ 					bright_one, bright_two,
+ 					max_brt_one, max_brt_two,
+ 					fl_used;
++		bool use_torch_level = false;
+ 		
+ 		// get maintainer flash files
+ 		DataManager::GetValue("of_fl_path_1", path_one);
+@@ -2590,6 +2591,10 @@ int GUIAction::flashlightImpl(std::string arg __unused)
+ 			if (TWFunc::Path_Exists("/sys/class/leds/flashlight/brightness")) {
+ 				// use flashlight for old devices
+ 				path_one = "/sys/class/leds/flashlight";
++			} else if (TWFunc::Path_Exists("/sys/class/torch/torch/torch_level")) {
++				// Transsion's flashlight driver exposes a torch_level sysfs node.
++				path_one = "/sys/class/torch/torch";
++				use_torch_level = true;
+ 			} else {
+ 				// use flashlight for new devices
+ 				path_one = "/sys/class/leds/led:torch_0";
+@@ -2601,7 +2606,7 @@ int GUIAction::flashlightImpl(std::string arg __unused)
+ 		}
+ 		
+ 		if (!path_one.empty()) {
+-			bright_one = path_one + "/brightness";
++			bright_one = path_one + (use_torch_level ? "/torch_level" : "/brightness");
+ 			max_one = path_one + "/max_brightness";
+ 			if (TWFunc::Path_Exists(max_one)) {
+ 				TWFunc::read_file(max_one, max_brt_one);

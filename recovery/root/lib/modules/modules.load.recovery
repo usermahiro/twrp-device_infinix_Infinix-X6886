@@ -206,6 +206,11 @@ mtk_battery_manager.ko
 tc_gauge.ko
 tc_pmic.ko
 tc_misc_intf.ko
+mtk_dynamic_loading_throttling.ko
+mtk_mdpm.ko
+mtk_pbm.ko
+flashlight.ko
+tran_flashlight.ko
 tc_pd_adapter.ko
 tc_charger_framework.ko
 tcpci_late_sync.ko

@@ -89,6 +89,19 @@ setup_X6886() {
 	# stock Android 16 Trustonic/KeyMint/Boot HAL binaries.
 	apply_X6886_patch "$root/external/libcxx" \
 		"$root/device/infinix/Infinix-X6886/patches/0007-OrangeFox14-libcxx-verbose-abort.patch" || return 1
+
+	# Export the Android 16 libbinder_ndk API (LIBBINDER_NDK36) required by
+	# stock Android 16 Trustonic/KeyMint/Gatekeeper NDK HAL libraries.
+	apply_X6886_patch "$root/frameworks/native" \
+		"$root/device/infinix/Infinix-X6886/patches/0008-OrangeFox14-libbinder_ndk-ndk36-map.patch" || return 1
+
+	# Use the Transsion torch_level interface exposed by the X6886 flashlight driver.
+	apply_X6886_patch "$root/bootable/recovery" \
+		"$root/device/infinix/Infinix-X6886/patches/0009-OrangeFox14-Transsion-torch-sysfs.patch" || return 1
+
+	# Keep touch input draining from extending a frame to 500 ms during scrolling.
+	apply_X6886_patch "$root/bootable/recovery" \
+		"$root/device/infinix/Infinix-X6886/patches/0010-OrangeFox14-low-latency-touch-scroll.patch" || return 1
 	echo "OK: All patched"
 }
 

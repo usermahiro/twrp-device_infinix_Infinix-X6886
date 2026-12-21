@@ -1,4 +1,9 @@
 # Aliases extracted from modules themselves.
+alias of:N*T*Cmediatek,flashlight_core flashlight
+alias of:N*T*Cmediatek,flashlight_coreC* flashlight
+alias of:N*T*Cmediatek,flashlights_tran tran_flashlight
+alias of:N*T*Cmediatek,flashlights_tranC* tran_flashlight
+alias i2c:flashlights-tran tran_flashlight
 alias of:N*T*Cnt37703a,fhdp,dsi,vdo,dsc,tm,tm,144hz,x6855 nt37703a_fhdp_dsi_vdo_dsc_tm_tm_144hz_x6855
 alias of:N*T*Cnt37703a,fhdp,dsi,vdo,dsc,tm,tm,144hz,x6855C* nt37703a_fhdp_dsi_vdo_dsc_tm_tm_144hz_x6855
 alias of:N*T*Cmediatek,mt2701-auxadc mt6577_auxadc

@@ -448,6 +448,19 @@ jobs:
         fi
         echo "libc++.so symbol check OK (_ZNSt3__122__libcpp_verbose_abortEPKcz exported)"
 
+        LIBBINDER_NDK="$OUT/recovery/root/system/lib64/libbinder_ndk.so"
+        for sym in AIBinder_Class_setTransactionCodeToFunctionNameMap AIBinder_Class_getFunctionName; do
+          if ! readelf -Ws "$LIBBINDER_NDK" | grep -q "${sym}@@LIBBINDER_NDK36"; then
+            echo "::error::$LIBBINDER_NDK is missing ${sym}@@LIBBINDER_NDK36"
+            exit 1
+          fi
+        done
+        if ! readelf -V "$LIBBINDER_NDK" | grep -q 'LIBBINDER_NDK36'; then
+          echo "::error::$LIBBINDER_NDK has no LIBBINDER_NDK36 version definition"
+          exit 1
+        fi
+        echo "libbinder_ndk.so symbol check OK (LIBBINDER_NDK36 API exported)"
+
         cp "$OUT/vendor_boot.img" "$WS/variant/vendor_boot.img"
 
     - name: Upload image
