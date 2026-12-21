@@ -43,8 +43,7 @@ personal information before sharing.
 This tree uses the [TWRP-Test manifest](https://github.com/TWRP-Test/platform_manifest_twrp_aosp)
 (`twrp-16.0` branch), not the official TeamWin minimal manifest.
 
-Shared device support is maintained in the MT6789 common tree
-(`device/transsion/mt6789-common`, branch `twrp-16.0-tos16`).
+MT6789 common device support is merged directly into this standalone device tree.
 
 ## Credits
 

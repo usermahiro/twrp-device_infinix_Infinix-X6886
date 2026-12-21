@@ -19,27 +19,6 @@
 # 	Please maintain this if you use this script or any part of it
 #
 
-fetch_mt6789_common_repo() {
-	local URL=https://github.com/ramabondanp/twrp-device_transsion_mt6789-common.git
-	local common="$1/device/transsion/mt6789-common"
-	if [ ! -d "$common" ]; then
-		echo "Cloning $URL ... to $common"
-		git clone "$URL" -b twrp-16.0-tos16 "$common" || return 1
-	else
-		echo "Device common repository: \"$common\" found ..."
-	fi
-	if [ ! -e "$common/.git" ]; then
-		echo "ERROR: $common is not a Git checkout." >&2
-		return 1
-	fi
-	local branch
-	branch=$(git -C "$common" branch --show-current) || return 1
-	if [ "$branch" != "twrp-16.0-tos16" ]; then
-		echo "ERROR: Common tree must be on twrp-16.0-tos16 (found: ${branch:-detached HEAD})." >&2
-		return 1
-	fi
-}
-
 apply_X6886_patch() {
 	local tree="$1"
 	local patch="$2"
@@ -56,29 +35,36 @@ apply_X6886_patch() {
 }
 
 setup_X6886() {
-	local root patches target
-	root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd) || return 1
-	patches="$root/device/infinix/Infinix-X6886/patches"
+	local device_dir root patches patch rel target
+	local found=0
+	device_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || return 1
+	root=$(cd -- "$device_dir/../../.." && pwd) || return 1
+	patches="$device_dir/patches"
 
-	# mt6789-common
-	fetch_mt6789_common_repo "$root" || return 1
+	if [ ! -d "$patches" ]; then
+		echo "ERROR: Patches directory not found: $patches" >&2
+		return 1
+	fi
 
-	# Each patch mirrors the source tree it patches.
-	local -a targets=(
-		bootable/recovery              # vibration, storage-ready, torch, scrolling
-		build/make                     # zstd ramdisk support
-		system/vold                    # AIDL Gatekeeper FBE auth token
-		system/libbase                 # boot HAL Join() symbol
-		hardware/interfaces            # health HAL VINTF
-		device/transsion/mt6789-common # VINTF compatibility
-		external/libcxx                # __libcpp_verbose_abort export
-		frameworks/native              # libbinder_ndk Android 16 API
-	)
-	for target in "${targets[@]}"; do
-		apply_X6886_patch "$root/$target" "$patches/$target.patch" || return 1
-	done
+	# Auto-discover patches mirroring their target source-tree paths.
+	while IFS= read -r patch; do
+		[ -n "$patch" ] || continue
+		found=$((found + 1))
+		rel="${patch#"$patches"/}"
+		target="${rel%.patch}"
+		if [ ! -d "$root/$target" ]; then
+			echo "ERROR: Target repository not found: $root/$target (for $rel)" >&2
+			return 1
+		fi
+		apply_X6886_patch "$root/$target" "$patch" || return 1
+	done < <(find "$patches" -type f -name '*.patch' | LC_ALL=C sort)
 
-	echo "OK: All patched"
+	if [ "$found" -eq 0 ]; then
+		echo "ERROR: No patch files found under $patches" >&2
+		return 1
+	fi
+
+	echo "OK: All patched ($found)"
 }
 
 setup_X6886

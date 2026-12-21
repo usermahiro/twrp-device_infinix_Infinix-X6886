@@ -1,5 +1,5 @@
 diff --git a/gui/action.cpp b/gui/action.cpp
-index 293dd16..a8d125a 100755
+index 293dd16..a8d125a 100644
 --- a/gui/action.cpp
 +++ b/gui/action.cpp
 @@ -2579,6 +2579,7 @@ int GUIAction::flashlightImpl(std::string arg __unused)
@@ -94,19 +94,58 @@ index e497df6..18d8d41 100644
  #endif
      return 0;
  }
+diff --git a/partition.cpp b/partition.cpp
+index e899254..f92f712 100644
+--- a/partition.cpp
++++ b/partition.cpp
+@@ -3288,6 +3288,11 @@ bool TWPartition::Update_Size(bool Display_Error) {
+ 			        Used = Size - Free;
+ 			        Backup_Size = 0;
+ 			        LOGINFO("Skipping data backup size calculation until decryption.\n");
++			} else if (TWFunc::Fox_Property_Get("twrp.gui.ready") != "1") {
++			        Used = Size - Free;
++			        Backup_Size = Used;
++			        LOGINFO("Deferring data backup size scan during startup (free: %iMB).\n",
++			                (int)(Free / 1048576LLU));
+ 			} else {
+ 			        Used = backup_exclusions.Get_Folder_Size(Mount_Point);
+ 			        Backup_Size = Used;
 diff --git a/partitionmanager.cpp b/partitionmanager.cpp
-index 13411bb..2c0a48d 100755
+index 13411bb..f802c2d 100644
 --- a/partitionmanager.cpp
 +++ b/partitionmanager.cpp
-@@ -593,6 +593,11 @@ void TWPartitionManager::Setup_Fstab_Partitions(bool Display_Error) {
+@@ -593,6 +593,12 @@ void TWPartitionManager::Setup_Fstab_Partitions(bool Display_Error) {
  			sys->UnMount(Display_Error);
  	#endif
  
 +		// Finish startup mount cleanup before starting HALs and recovering keys.
 +		UnMount_By_Path("/data", false);
 +		UnMount_Main_Partitions();
++		property_set("twrp.gui.ready", "0");
 +		property_set("twrp.storage.ready", "1");
 +
  		if (!datamedia && !settings_partition && Find_Partition_By_Path("/sdcard") == NULL && Find_Partition_By_Path("/internal_sd") == NULL && Find_Partition_By_Path("/internal_sdcard") == NULL && Find_Partition_By_Path("/emmc") == NULL) {
  			// Attempt to automatically identify /data/media emulated storage devices
  			TWPartition* Dat = Find_Partition_By_Path("/data");
+@@ -2196,7 +2202,8 @@ void TWPartitionManager::Post_Decrypt(const string& Block_Device) {
+ 		dat->Setup_File_System(false);
+ 		dat->Current_File_System = dat->Fstab_File_System;  // Needed if we're ignoring blkid because encrypted devices start out as emmc
+ 
+-		sleep(1); // Sleep for a bit so that the device will be ready
++		if (!Block_Device.empty())
++			sleep(1); // Sleep for a bit so that the device will be ready
+ 
+ 		// Mount only /data
+ 		dat->Symlink_Path = ""; // Not to let it to bind mount /data/media again
+diff --git a/twrp.cpp b/twrp.cpp
+index c9fdc57..93c7128 100644
+--- a/twrp.cpp
++++ b/twrp.cpp
+@@ -252,6 +252,7 @@ static void process_recovery_mode(twrpAdbBuFifo* adb_bu_fifo, bool skip_decrypti
+ 	android::keystore::copySqliteDb();
+ #endif
+ 	Decrypt_Page(skip_decryption, datamedia);
++	property_set("twrp.gui.ready", "1");
+ 
+ 	// Check for and load custom theme if present
+ 	TWFunc::check_selinux_support();
