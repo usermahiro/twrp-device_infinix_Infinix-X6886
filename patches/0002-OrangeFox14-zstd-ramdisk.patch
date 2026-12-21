@@ -1,8 +1,8 @@
 diff --git a/core/Makefile b/core/Makefile
-index 084a500..08693a0 100644
+index 832a155..2871592 100644
 --- a/core/Makefile
 +++ b/core/Makefile
-@@ -1187,7 +1187,11 @@ boototapackage_16k: $(BUILT_BOOT_OTA_PACKAGE_16K)
+@@ -1198,7 +1198,11 @@ boototapackage_16k: $(BUILT_BOOT_OTA_PACKAGE_16K)
  endif
  
  
@@ -16,14 +16,14 @@ index 084a500..08693a0 100644
  COMPRESSION_COMMAND_DEPS := $(LZ4)
  COMPRESSION_COMMAND := $(LZ4) -l -12 --favor-decSpeed
 diff --git a/core/config.mk b/core/config.mk
-index 546858a..6b1c90d 100644
+index 6ed09dd..b4ee94a 100644
 --- a/core/config.mk
 +++ b/core/config.mk
-@@ -674,6 +674,7 @@ NANOPB_SRCS := $(HOST_OUT_EXECUTABLES)/protoc-gen-nanopb
+@@ -679,6 +679,7 @@ NANOPB_SRCS := $(HOST_OUT_EXECUTABLES)/protoc-gen-nanopb
  MKBOOTFS := $(HOST_OUT_EXECUTABLES)/mkbootfs$(HOST_EXECUTABLE_SUFFIX)
  MINIGZIP := $(GZIP)
  LZ4 := $(HOST_OUT_EXECUTABLES)/lz4$(HOST_EXECUTABLE_SUFFIX)
 +ZSTD := $(HOST_OUT_EXECUTABLES)/zstd$(HOST_EXECUTABLE_SUFFIX)
+ LZMA := prebuilts/tools-lineage/linux-x86/bin/lzma
  ifeq (,$(strip $(BOARD_CUSTOM_MKBOOTIMG)))
  MKBOOTIMG := $(HOST_OUT_EXECUTABLES)/mkbootimg$(HOST_EXECUTABLE_SUFFIX)
- else
