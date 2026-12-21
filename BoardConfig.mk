@@ -18,6 +18,7 @@ TARGET_RECOVERY_DEVICE_MODULES += libinit_Infinix-X6886
 
 # TWRP Configs
 TW_DEVICE_VERSION := X6886_by_rama982
+TW_THEME := portrait_hdpi
 
 
 # OrangeFox 14.1 integration. Hardware blobs and common support remain owned

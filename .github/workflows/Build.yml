@@ -112,17 +112,32 @@ jobs:
             ${{ secrets.SSH_PRIVATE_KEY }}
 
     - name: Prepare repo workspace
-      run: mkdir -p "${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}"
+      run: |
+        ROOT="${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}"
+        mkdir -p "$ROOT/.repo-cache-seed"
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
     - name: Restore repo sync cache
       id: repo-cache-restore
       uses: actions/cache/restore@v4
       with:
-        path: ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}/.repo
-        key: repo-sync-${{ github.event.inputs.MANIFEST_BRANCH }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}/.repo-cache-seed
+        key: repo-seed-${{ github.event.inputs.MANIFEST_BRANCH }}-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: |
-          repo-sync-${{ github.event.inputs.MANIFEST_BRANCH }}-
+          repo-seed-${{ github.event.inputs.MANIFEST_BRANCH }}-
+
+    - name: Seed repo object cache
+      run: |
+        ROOT="${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}"
+        SEED="$ROOT/.repo-cache-seed/project-objects"
+        OBJECTS="$ROOT/.repo/project-objects"
+        if [ -d "$SEED" ]; then
+          mkdir -p "$OBJECTS"
+          rsync -a "$SEED/" "$OBJECTS/"
+          echo "Restored cached repo Git objects."
+        else
+          echo "No repo object cache restored."
+        fi
 
     - name: Sync OrangeFox sources and minimal manifest
       run: |
@@ -132,25 +147,43 @@ jobs:
         ./orangefox_sync.sh --branch ${{ github.event.inputs.MANIFEST_BRANCH }} --path ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
-    - name: Check repo cache size
+    - name: Prepare repo cache seed
       id: repo-cache-size
       run: |
-        REPO_DIR="${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}/.repo"
-        SIZE=$(du -sb "$REPO_DIR" | awk '{print $1}')
-        echo "repo metadata size: $SIZE bytes"
-        if [ "$SIZE" -le 4294967296 ]; then
+        ROOT="${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}"
+        OBJECTS="$ROOT/.repo/project-objects"
+        SEED="$ROOT/.repo-cache-seed/project-objects"
+        LIMIT=4294967296
+        rm -rf "$ROOT/.repo-cache-seed"
+        mkdir -p "$SEED"
+        find "$OBJECTS" -type d -name '*.git' -prune -print0 \
+          | xargs -0 -r du -sb \
+          | sort -nr > "$RUNNER_TEMP/repo-object-sizes.txt"
+        used=0
+        selected=0
+        while IFS=$'\t' read -r size path; do
+          [ -n "$size" ] || continue
+          if [ "$size" -le "$((LIMIT - used))" ]; then
+            rel="${path#"$OBJECTS"/}"
+            mkdir -p "$SEED/$(dirname "$rel")"
+            cp -a "$path" "$SEED/$rel"
+            used=$((used + size))
+            selected=$((selected + 1))
+          fi
+        done < "$RUNNER_TEMP/repo-object-sizes.txt"
+        echo "Selected $selected Git object stores ($used bytes, max $LIMIT)."
+        if [ "$selected" -gt 0 ]; then
           echo "save=true" >> "$GITHUB_OUTPUT"
         else
           echo "save=false" >> "$GITHUB_OUTPUT"
-          echo "::warning::repo metadata exceeds the 4 GiB cache budget; skipping GitHub cache save."
         fi
 
     - name: Save repo sync cache
       if: steps.repo-cache-size.outputs.save == 'true'
       uses: actions/cache/save@v4
       with:
-        path: ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}/.repo
-        key: repo-sync-${{ github.event.inputs.MANIFEST_BRANCH }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}/.repo-cache-seed
+        key: repo-seed-${{ github.event.inputs.MANIFEST_BRANCH }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Prune old repo sync caches
       if: steps.repo-cache-size.outputs.save == 'true'
@@ -158,7 +191,7 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        PREFIX="repo-sync-${{ github.event.inputs.MANIFEST_BRANCH }}-"
+        PREFIX="repo-seed-${{ github.event.inputs.MANIFEST_BRANCH }}-"
         gh cache list --repo "$GITHUB_REPOSITORY" --key "$PREFIX" --sort created_at --order desc --limit 100 --json id --jq '.[1:][].id' \
           | while read -r id; do gh cache delete "$id" --repo "$GITHUB_REPOSITORY" || true; done
 
