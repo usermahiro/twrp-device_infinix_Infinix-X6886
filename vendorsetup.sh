@@ -95,13 +95,9 @@ setup_X6886() {
 	apply_X6886_patch "$root/frameworks/native" \
 		"$root/device/infinix/Infinix-X6886/patches/0008-OrangeFox14-libbinder_ndk-ndk36-map.patch" || return 1
 
-	# Use the Transsion torch_level interface exposed by the X6886 flashlight driver.
+	# Use the Transsion torch_level interface and keep scrolling input responsive.
 	apply_X6886_patch "$root/bootable/recovery" \
 		"$root/device/infinix/Infinix-X6886/patches/0009-OrangeFox14-Transsion-torch-sysfs.patch" || return 1
-
-	# Keep touch input draining from extending a frame to 500 ms during scrolling.
-	apply_X6886_patch "$root/bootable/recovery" \
-		"$root/device/infinix/Infinix-X6886/patches/0010-OrangeFox14-low-latency-touch-scroll.patch" || return 1
 	echo "OK: All patched"
 }
 

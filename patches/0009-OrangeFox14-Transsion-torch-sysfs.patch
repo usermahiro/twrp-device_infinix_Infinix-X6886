@@ -30,3 +30,27 @@ index 293dd16..a8d125a 100755
  			max_one = path_one + "/max_brightness";
  			if (TWFunc::Path_Exists(max_one)) {
  				TWFunc::read_file(max_one, max_brt_one);
+diff --git a/gui/gui.cpp b/gui/gui.cpp
+index 5a76d3e..b9ae44f 100644
+--- a/gui/gui.cpp
++++ b/gui/gui.cpp
+@@ -706,15 +706,15 @@ static void loopTimer(int input_timeout_ms)
+ 
+ 	do
+ 	{
+-		bool got_event = input_handler.processInput(input_timeout_ms); // get inputs but don't send drag notices
++		input_handler.processInput(input_timeout_ms); // get inputs but don't send drag notices
+ 		timespec curTime;
+ 		clock_gettime(CLOCK_MONOTONIC, &curTime);
+ 
+ 		timespec diff = TWFunc::timespec_diff(lastCall, curTime);
+ 
+-		// This is really 2 or TW_FRAMERATE times per second
+-		// As long as we get events, increase the timeout so we can catch up with input
+-		long timeout = got_event ? 500000000 : (1.0 / TW_FRAMERATE * 1000000000);
++		// Drain queued input for at most one frame before rendering. A 500 ms
++		// event timeout here makes dragging feel delayed while touch events stream in.
++		long timeout = 1.0 / TW_FRAMERATE * 1000000000;
+ 
+ 		if (diff.tv_sec || diff.tv_nsec > timeout)
+ 		{
