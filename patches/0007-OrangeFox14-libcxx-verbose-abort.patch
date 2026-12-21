@@ -31,7 +31,7 @@ index 0000000..2f79df7
 +
 +_LIBCPP_BEGIN_NAMESPACE_STD
 +
-+_LIBCPP_WEAK _LIBCPP_FUNC_VIS _LIBCPP_NORETURN
++_LIBCPP_NORETURN _LIBCPP_WEAK _LIBCPP_FUNC_VIS
 +__attribute__((__format__(__printf__, 1, 2)))
 +void __libcpp_verbose_abort(char const* format, ...) noexcept {
 +  va_list list;
