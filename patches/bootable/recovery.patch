@@ -1,0 +1,112 @@
+diff --git a/gui/action.cpp b/gui/action.cpp
+index 293dd16..a8d125a 100755
+--- a/gui/action.cpp
++++ b/gui/action.cpp
+@@ -2579,6 +2579,7 @@ int GUIAction::flashlightImpl(std::string arg __unused)
+ 					bright_one, bright_two,
+ 					max_brt_one, max_brt_two,
+ 					fl_used;
++		bool use_torch_level = false;
+ 		
+ 		// get maintainer flash files
+ 		DataManager::GetValue("of_fl_path_1", path_one);
+@@ -2590,6 +2591,10 @@ int GUIAction::flashlightImpl(std::string arg __unused)
+ 			if (TWFunc::Path_Exists("/sys/class/leds/flashlight/brightness")) {
+ 				// use flashlight for old devices
+ 				path_one = "/sys/class/leds/flashlight";
++			} else if (TWFunc::Path_Exists("/sys/class/torch/torch/torch_level")) {
++				// Transsion's flashlight driver exposes a torch_level sysfs node.
++				path_one = "/sys/class/torch/torch";
++				use_torch_level = true;
+ 			} else {
+ 				// use flashlight for new devices
+ 				path_one = "/sys/class/leds/led:torch_0";
+@@ -2601,7 +2606,7 @@ int GUIAction::flashlightImpl(std::string arg __unused)
+ 		}
+ 		
+ 		if (!path_one.empty()) {
+-			bright_one = path_one + "/brightness";
++			bright_one = path_one + (use_torch_level ? "/torch_level" : "/brightness");
+ 			max_one = path_one + "/max_brightness";
+ 			if (TWFunc::Path_Exists(max_one)) {
+ 				TWFunc::read_file(max_one, max_brt_one);
+diff --git a/gui/gui.cpp b/gui/gui.cpp
+index 5a76d3e..b9ae44f 100644
+--- a/gui/gui.cpp
++++ b/gui/gui.cpp
+@@ -706,15 +706,15 @@ static void loopTimer(int input_timeout_ms)
+ 
+ 	do
+ 	{
+-		bool got_event = input_handler.processInput(input_timeout_ms); // get inputs but don't send drag notices
++		input_handler.processInput(input_timeout_ms); // get inputs but don't send drag notices
+ 		timespec curTime;
+ 		clock_gettime(CLOCK_MONOTONIC, &curTime);
+ 
+ 		timespec diff = TWFunc::timespec_diff(lastCall, curTime);
+ 
+-		// This is really 2 or TW_FRAMERATE times per second
+-		// As long as we get events, increase the timeout so we can catch up with input
+-		long timeout = got_event ? 500000000 : (1.0 / TW_FRAMERATE * 1000000000);
++		// Drain queued input for at most one frame before rendering. A 500 ms
++		// event timeout here makes dragging feel delayed while touch events stream in.
++		long timeout = 1.0 / TW_FRAMERATE * 1000000000;
+ 
+ 		if (diff.tv_sec || diff.tv_nsec > timeout)
+ 		{
+diff --git a/minuitwrp/events.cpp b/minuitwrp/events.cpp
+index e497df6..18d8d41 100644
+--- a/minuitwrp/events.cpp
++++ b/minuitwrp/events.cpp
+@@ -61,6 +61,10 @@ static std::atomic_int vib_on_count = 0;
+ #define VIBRATOR_TIMEOUT_FILE	"/sys/class/timed_output/vibrator/enable"
+ #define VIBRATOR_TIME_MS    50
+ 
++#include <chrono>
++#include <thread>
++
++#define LEDS_VIBRATOR_BRIGHTNESS_FILE	"/sys/class/leds/vibrator/brightness"
+ #define LEDS_HAPTICS_DURATION_FILE	"/sys/class/leds/vibrator/duration"
+ #define LEDS_HAPTICS_ACTIVATE_FILE	"/sys/class/leds/vibrator/activate"
+ 
+@@ -182,11 +186,22 @@ int vibrate(int timeout_ms)
+         write_to_file(VIBRATOR_TIMEOUT_FILE, tout);
+     }
+ #else
+-    if (std::ifstream(LEDS_HAPTICS_ACTIVATE_FILE).good()) {
++    if (std::ifstream(LEDS_VIBRATOR_BRIGHTNESS_FILE).good()) {
++        if (timeout_ms < 80) timeout_ms = 80;
++        write_to_file(LEDS_VIBRATOR_BRIGHTNESS_FILE, "255");
++        // Never sleep on the caller's thread: it is the GUI/input thread, and a
++        // blocking usleep() here freezes rendering for the whole vibration
++        // (80-160 ms), which shows up as scroll/tap lag.
++        std::thread([timeout_ms]() {
++            std::this_thread::sleep_for(std::chrono::milliseconds(timeout_ms));
++            write_to_file(LEDS_VIBRATOR_BRIGHTNESS_FILE, "0");
++        }).detach();
++    } else if (std::ifstream(LEDS_HAPTICS_ACTIVATE_FILE).good()) {
+         write_to_file(LEDS_HAPTICS_DURATION_FILE, tout);
+         write_to_file(LEDS_HAPTICS_ACTIVATE_FILE, "1");
+-    } else
++    } else {
+         write_to_file(VIBRATOR_TIMEOUT_FILE, tout);
++    }
+ #endif
+     return 0;
+ }
+diff --git a/partitionmanager.cpp b/partitionmanager.cpp
+index 13411bb..2c0a48d 100755
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -593,6 +593,11 @@ void TWPartitionManager::Setup_Fstab_Partitions(bool Display_Error) {
+ 			sys->UnMount(Display_Error);
+ 	#endif
+ 
++		// Finish startup mount cleanup before starting HALs and recovering keys.
++		UnMount_By_Path("/data", false);
++		UnMount_Main_Partitions();
++		property_set("twrp.storage.ready", "1");
++
+ 		if (!datamedia && !settings_partition && Find_Partition_By_Path("/sdcard") == NULL && Find_Partition_By_Path("/internal_sd") == NULL && Find_Partition_By_Path("/internal_sdcard") == NULL && Find_Partition_By_Path("/emmc") == NULL) {
+ 			// Attempt to automatically identify /data/media emulated storage devices
+ 			TWPartition* Dat = Find_Partition_By_Path("/data");

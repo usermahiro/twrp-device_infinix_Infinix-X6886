@@ -1,6 +1,8 @@
+diff --git a/strings.cpp b/strings.cpp
+index 5ff2a52..625b4f3 100644
 --- a/strings.cpp
 +++ b/strings.cpp
-@@ -88,6 +88,22 @@
+@@ -88,6 +88,22 @@ template std::string Join(const std::vector<const char*>&, char);
  template std::string Join(const std::vector<std::string>&, const std::string&);
  template std::string Join(const std::vector<const char*>&, const std::string&);
  

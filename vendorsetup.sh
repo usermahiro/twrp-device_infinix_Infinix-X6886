@@ -34,7 +34,7 @@ fetch_mt6789_common_repo() {
 	fi
 	local branch
 	branch=$(git -C "$common" branch --show-current) || return 1
-	if [ "$branch" != twrp-16.0-tos16 ]; then
+	if [ "$branch" != "twrp-16.0-tos16" ]; then
 		echo "ERROR: Common tree must be on twrp-16.0-tos16 (found: ${branch:-detached HEAD})." >&2
 		return 1
 	fi
@@ -43,11 +43,12 @@ fetch_mt6789_common_repo() {
 apply_X6886_patch() {
 	local tree="$1"
 	local patch="$2"
+	local name="${patch#*/patches/}"
 	if git -C "$tree" apply --reverse --check "$patch" >/dev/null 2>&1; then
-		echo "Already applied: $(basename "$patch")"
+		echo "Already applied: $name"
 	elif git -C "$tree" apply --check "$patch"; then
 		git -C "$tree" apply "$patch" || return 1
-		echo "Applied: $(basename "$patch")"
+		echo "Applied: $name"
 	else
 		echo "ERROR: Cannot apply $patch to $tree; resolve the conflict first." >&2
 		return 1
@@ -55,53 +56,28 @@ apply_X6886_patch() {
 }
 
 setup_X6886() {
-	local root
+	local root patches target
 	root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd) || return 1
+	patches="$root/device/infinix/Infinix-X6886/patches"
 
 	# mt6789-common
 	fetch_mt6789_common_repo "$root" || return 1
 
-	# this branch-specific recovery patch.
-	apply_X6886_patch "$root/bootable/recovery" \
-		"$root/device/infinix/Infinix-X6886/patches/0001-OrangeFox14-vibration.patch" || return 1
+	# Each patch mirrors the source tree it patches.
+	local -a targets=(
+		bootable/recovery              # vibration, storage-ready, torch, scrolling
+		build/make                     # zstd ramdisk support
+		system/vold                    # AIDL Gatekeeper FBE auth token
+		system/libbase                 # boot HAL Join() symbol
+		hardware/interfaces            # health HAL VINTF
+		device/transsion/mt6789-common # VINTF compatibility
+		external/libcxx                # __libcpp_verbose_abort export
+		frameworks/native              # libbinder_ndk Android 16 API
+	)
+	for target in "${targets[@]}"; do
+		apply_X6886_patch "$root/$target" "$patches/$target.patch" || return 1
+	done
 
-	# OrangeFox build use BOARD_RAMDISK_USE_ZSTD
-	apply_X6886_patch "$root/build/make" \
-		"$root/device/infinix/Infinix-X6886/patches/0002-OrangeFox14-zstd-ramdisk.patch" || return 1
-
-	# mounts are released and before Decrypt_Data() waits on KeyMint.
-	apply_X6886_patch "$root/bootable/recovery" \
-		"$root/device/infinix/Infinix-X6886/patches/0003-OrangeFox14-storage-ready.patch" || return 1
-
-	# Preserve Trustonic AIDL Gatekeeper HardwareAuthToken fields directly in
-	apply_X6886_patch "$root/system/vold" \
-		"$root/device/infinix/Infinix-X6886/patches/0004-OrangeFox14-fbe-auth-token.patch" || return 1
-
-	# Export the Android 16 Join() overload required by the stock vendor boot HAL.
-	apply_X6886_patch "$root/system/libbase" \
-		"$root/device/infinix/Infinix-X6886/patches/0010-OrangeFox14-libbase-boot-hal-compat.patch" || return 1
-
-	# /system/etc/vintf/manifest/ libvintf@8.0 rejects it there.
-	apply_X6886_patch "$root/hardware/interfaces" \
-		"$root/device/infinix/Infinix-X6886/patches/0005-OrangeFox14-health-hal-vintf.patch" || return 1
-
-	# Adapt mt6789-common's Android 16 (libvintf@9.0) VINTF manifests for
-	apply_X6886_patch "$root/device/transsion/mt6789-common" \
-		"$root/device/infinix/Infinix-X6886/patches/0006-OrangeFox14-common-vintf.patch" || return 1
-
-	# Export std::__1::__libcpp_verbose_abort from recovery libc++.so for
-	# stock Android 16 Trustonic/KeyMint/Boot HAL binaries.
-	apply_X6886_patch "$root/external/libcxx" \
-		"$root/device/infinix/Infinix-X6886/patches/0007-OrangeFox14-libcxx-verbose-abort.patch" || return 1
-
-	# Export the Android 16 libbinder_ndk API (LIBBINDER_NDK36) required by
-	# stock Android 16 Trustonic/KeyMint/Gatekeeper NDK HAL libraries.
-	apply_X6886_patch "$root/frameworks/native" \
-		"$root/device/infinix/Infinix-X6886/patches/0008-OrangeFox14-libbinder_ndk-ndk36-map.patch" || return 1
-
-	# Use the Transsion torch_level interface and keep scrolling input responsive.
-	apply_X6886_patch "$root/bootable/recovery" \
-		"$root/device/infinix/Infinix-X6886/patches/0009-OrangeFox14-Transsion-torch-sysfs.patch" || return 1
 	echo "OK: All patched"
 }
 
