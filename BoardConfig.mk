@@ -17,12 +17,11 @@ TARGET_INIT_VENDOR_LIB := libinit_Infinix-X6886
 TARGET_RECOVERY_DEVICE_MODULES += libinit_Infinix-X6886
 
 # TWRP Configs
-TW_DEVICE_VERSION := X6886_by_rama982
+TW_DEVICE_VERSION := X6886
 TW_THEME := portrait_hdpi
 
 
-# OrangeFox 14.1 integration. Hardware blobs and common support remain owned
-# by mt6789-common; this tree only adds the OrangeFox product settings.
+# by mt6789-common
 OF_SCREEN_H := 2400
 OF_STATUS_INDENT_LEFT := 48
 OF_STATUS_INDENT_RIGHT := 48
@@ -41,4 +40,4 @@ OF_SUPPORT_VBMETA_AVB2_PATCHING := 1
 OF_FORCE_PREBUILT_KERNEL := 1
 OF_USE_GREEN_LED := 0
 OF_FLASHLIGHT_ENABLE := 1
-OF_MAINTAINER := rama982
+OF_MAINTAINER := Mahiro EXT

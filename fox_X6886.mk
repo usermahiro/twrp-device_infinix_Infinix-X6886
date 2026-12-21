@@ -1,4 +1,10 @@
-# OrangeFox 14.1 product for Infinix HOT 60 Pro+.
+#
+# Copyright (C) 2022 The LineageOS Project
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+# Inherit from Infinix-X6886 device
 $(call inherit-product, device/infinix/Infinix-X6886/device.mk)
 $(call inherit-product, vendor/twrp/config/common.mk)
 

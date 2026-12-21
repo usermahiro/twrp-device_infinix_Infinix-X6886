@@ -43,9 +43,6 @@ personal information before sharing.
 This tree uses the [TWRP-Test manifest](https://github.com/TWRP-Test/platform_manifest_twrp_aosp)
 (`twrp-16.0` branch), not the official TeamWin minimal manifest.
 
-Build instructions and development notes are in [AGENTS.md](AGENTS.md),
-which is written primarily for AI coding agents.
-
 Shared device support is maintained in the MT6789 common tree
 (`device/transsion/mt6789-common`, branch `twrp-16.0-tos16`).
 
@@ -53,5 +50,6 @@ Shared device support is maintained in the MT6789 common tree
 
 - [Team Win Recovery Project](https://twrp.me)
 - [OrangeFox Recovery Project](https://orangefox.download)
+- [rama982 / ramabondanp](https://github.com/ramabondanp)
 - MediaTek and Transsion for stock firmware components
-- Maintainer: [rama982 / ramabondanp](https://github.com/ramabondanp)
+- Maintainer: [Mahiro EXT](https://github.com/usermahiro)
