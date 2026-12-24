@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [default]
+        variant: [normal, fenrir]
     if: github.event.repository.owner.id == github.event.sender.id
     runs-on: ubuntu-24.04
     permissions:
@@ -216,6 +216,63 @@ jobs:
         ls -al "$DEST"
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
+    - name: Strip AVB entries from fstab (fenrir)
+      if: matrix.variant == 'fenrir'
+      run: |
+        set -euo pipefail
+        DEST="${{ steps.pwd.outputs.workspace-folder }}/fox_${{ github.event.inputs.MANIFEST_BRANCH }}/${{ github.event.inputs.DEVICE_PATH }}"
+        python3 - "$DEST/recovery/root/first_stage_ramdisk/fstab.mt6789" "$DEST/recovery/root/system/etc/recovery.fstab" <<'PY'
+        import os, re, sys
+
+        for path in sys.argv[1:]:
+            if not os.path.isfile(path):
+                raise SystemExit(f"::error::Missing fstab file: {path}")
+            out_lines = []
+            removed = 0
+            stripped = 0
+            with open(path, "r", encoding="utf-8") as f:
+                for line in f:
+                    s = line.strip()
+                    if not s or s.startswith("#"):
+                        out_lines.append(line)
+                        continue
+                    fields = re.split(r"(\s+)", line.rstrip("\n"))
+                    parts = [tok for tok in fields if tok and not tok.isspace()]
+                    if len(parts) >= 2 and ("vbmeta" in parts[0].lower() or "vbmeta" in parts[1].lower()):
+                        removed += 1
+                        continue
+                    if len(parts) >= 5:
+                        fs_mgr_idx = None
+                        seen = 0
+                        for i, tok in enumerate(fields):
+                            if tok and not tok.isspace():
+                                seen += 1
+                                if seen == 5:
+                                    fs_mgr_idx = i
+                                    break
+                        if fs_mgr_idx is not None:
+                            flags = [fl for fl in fields[fs_mgr_idx].split(",") if fl]
+                            new_flags = [
+                                fl for fl in flags
+                                if not (fl == "avb" or fl.startswith("avb=") or fl.startswith("avb_keys="))
+                            ]
+                            if len(new_flags) != len(flags):
+                                stripped += len(flags) - len(new_flags)
+                                fields[fs_mgr_idx] = ",".join(new_flags) if new_flags else "defaults"
+                                line = "".join(fields) + "\n"
+                    out_lines.append(line)
+            content = "".join(out_lines)
+            for ln in content.splitlines():
+                t = ln.strip()
+                if not t or t.startswith("#"):
+                    continue
+                if re.search(r"\b(avb|avb_keys|vbmeta\w*)\b", t, re.IGNORECASE):
+                    raise SystemExit(f"::error::Residual AVB/vbmeta reference in {path}: {t}")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(content)
+            print(f"{path}: removed {removed} vbmeta line(s), stripped {stripped} avb flag(s)")
+        PY
+
     - name: Set Swap Space
       run: |
         set -euo pipefail
@@ -324,7 +381,7 @@ jobs:
 
     - name: Save ccache
       id: ccache-save
-      if: always() && matrix.variant == 'default' && steps.ccache-stats.outputs.save == 'true'
+      if: always() && matrix.variant == 'normal' && steps.ccache-stats.outputs.save == 'true'
       uses: actions/cache/save@v4
       with:
         path: ${{ github.workspace }}/.ccache
@@ -475,6 +532,16 @@ jobs:
         test -s "$OUT/recovery/root/system/etc/task_profiles.json" || { echo "::error::task_profiles.json missing in recovery ramdisk"; exit 1; }
         echo "task_profiles.json check OK"
 
+        if [ "${{ matrix.variant }}" = "fenrir" ]; then
+          for fstab in "$OUT/recovery/root/first_stage_ramdisk/fstab.mt6789" "$OUT/recovery/root/system/etc/recovery.fstab"; do
+            if [ -f "$fstab" ] && grep -vE '^[[:space:]]*(#|$)' "$fstab" | grep -qiE '\b(avb|avb_keys|vbmeta[[:alnum:]_]*)\b'; then
+              echo "::error::Residual AVB/vbmeta entry found in $fstab for fenrir variant"
+              exit 1
+            fi
+          done
+          echo "fenrir fstab AVB-free check OK"
+        fi
+
         cp "$OUT/vendor_boot.img" "$WS/variant/vendor_boot.img"
 
     - name: Upload image
@@ -515,15 +582,20 @@ jobs:
         DATE=$(date -u +%Y%m%d)
         SHA=${GITHUB_SHA::7}
         mkdir -p release
-        test -s "images/vendor_boot-default/vendor_boot.img" || { echo "::error::missing vendor_boot image (default)"; exit 1; }
-        cp "images/vendor_boot-default/vendor_boot.img" "release/OrangeFox-${DEV}-${DATE}-${SHA}-vendor_boot.img"
+        NORMAL_NAME="OrangeFox-${DEV}-${DATE}-${SHA}-vendor_boot.img"
+        FENRIR_NAME="OrangeFox-${DEV}-${DATE}-${SHA}-fenrir-vendor_boot.img"
+        test -s "images/vendor_boot-normal/vendor_boot.img" || { echo "::error::missing vendor_boot image (normal)"; exit 1; }
+        test -s "images/vendor_boot-fenrir/vendor_boot.img" || { echo "::error::missing vendor_boot image (fenrir)"; exit 1; }
+        cp "images/vendor_boot-normal/vendor_boot.img" "release/${NORMAL_NAME}"
+        cp "images/vendor_boot-fenrir/vendor_boot.img" "release/${FENRIR_NAME}"
         cd release
         sha256sum * > SHA256SUMS.txt
         ls -al
 
         echo "date=$DATE" >> "$GITHUB_OUTPUT"
         echo "tree_sha=$SHA" >> "$GITHUB_OUTPUT"
-        echo "image=OrangeFox-${DEV}-${DATE}-${SHA}-vendor_boot.img" >> "$GITHUB_OUTPUT"
+        echo "normal_image=${NORMAL_NAME}" >> "$GITHUB_OUTPUT"
+        echo "fenrir_image=${FENRIR_NAME}" >> "$GITHUB_OUTPUT"
 
     - name: Upload to Release
       uses: softprops/action-gh-release@v2
@@ -545,7 +617,8 @@ jobs:
 
           | Image | For |
           |---|---|
-          | `${{ steps.rel.outputs.image }}` | Standard X6886 devices |
+          | `${{ steps.rel.outputs.normal_image }}` | Standard X6886 devices |
+          | `${{ steps.rel.outputs.fenrir_image }}` | Fenrir variant (fstab AVB/vbmeta entries dropped) |
 
           Flash Step:
           ```
